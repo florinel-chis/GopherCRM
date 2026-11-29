@@ -346,6 +346,10 @@ them as the matrix says (sales `own` on most, support `own` on `tickets.update` 
 
 `GET /deals/{id}/tasks` reads two keys: `deals.view` decides which deal the caller may open, and
 `tasks.view` (`all`, or else only the tasks assigned to the caller) which of its tasks it gets.
+A task's customer link is decided by `customers.view` alone, held at any scope: every task response
+leaves out `customer_id` and `customer` for a caller without it, and `POST /tasks` and
+`PUT /tasks/{id}` answer a `customer_id` such a caller sends like a missing customer (404), storing
+nothing (`service.CanViewCustomer`, `checkCustomerLink` in `internal/service/customer_visibility.go`).
 
 ## Last-admin invariant
 

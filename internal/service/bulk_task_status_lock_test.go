@@ -94,7 +94,7 @@ func (e *bulkTaskLockEnv) update(id uint, change func(*models.Task)) error {
 		return err
 	}
 	change(task)
-	return e.tasks.UpdateWithLabels(task, nil, false, false, e.admin.ID)
+	return e.tasks.UpdateWithLabels(task, nil, false, false, false, e.admin.ID)
 }
 
 func (e *bulkTaskLockEnv) bulkSet(actor *models.User, id uint, status models.TaskStatus) error {
@@ -251,7 +251,7 @@ func TestBulkTaskStatusLockSQLite(t *testing.T) {
 		require.NoError(t, err)
 		current.Status = models.TaskStatusInProgress
 		labels := []uint{env.labelID}
-		require.NoError(t, env.tasks.UpdateWithLabels(current, &labels, false, false, env.admin.ID))
+		require.NoError(t, env.tasks.UpdateWithLabels(current, &labels, false, false, false, env.admin.ID))
 		assert.Equal(t, task.ID, seamID, "the write went through the locking read")
 
 		stored, err := env.tasks.taskRepo.GetByID(task.ID)
@@ -262,11 +262,11 @@ func TestBulkTaskStatusLockSQLite(t *testing.T) {
 
 		// A completed task stays completed through the locked write too.
 		stored.Status = models.TaskStatusCompleted
-		require.NoError(t, env.tasks.UpdateWithLabels(stored, nil, false, false, env.admin.ID))
+		require.NoError(t, env.tasks.UpdateWithLabels(stored, nil, false, false, false, env.admin.ID))
 		reopened, err := env.tasks.taskRepo.GetByID(task.ID)
 		require.NoError(t, err)
 		reopened.Status = models.TaskStatusPending
-		err = env.tasks.UpdateWithLabels(reopened, &labels, false, false, env.admin.ID)
+		err = env.tasks.UpdateWithLabels(reopened, &labels, false, false, false, env.admin.ID)
 		assert.True(t, errors.Is(err, apperrors.ErrCompletedTaskModify), "completed-task refusal: %v", err)
 		assert.Equal(t, models.TaskStatusCompleted, env.stored(t, task.ID).Status)
 	})

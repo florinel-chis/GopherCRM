@@ -48,7 +48,7 @@ func TestTaskDealHandlerErrorMapping(t *testing.T) {
 		t.Run("PUT /tasks/{id}: "+tc.name, func(t *testing.T) {
 			svc := new(MockTaskService)
 			svc.On("GetByID", uint(5)).Return(stored(), nil)
-			svc.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"), (*[]uint)(nil), false, true, uint(2)).Return(tc.err)
+			svc.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"), (*[]uint)(nil), false, true, false, uint(2)).Return(tc.err)
 			w := serveJSON(newTaskLeadRouter(svc, models.RoleSales, 2), http.MethodPut, "/tasks/5", gin.H{"deal_id": 9})
 			assert.Equal(t, tc.status, w.Code, w.Body.String())
 			assert.Contains(t, w.Body.String(), `"code":"`+tc.code+`"`)
@@ -96,7 +96,7 @@ func TestTaskDealHandlerErrorMapping(t *testing.T) {
 			svc.On("GetByID", uint(5)).Return(task, nil)
 			svc.On("UpdateWithLabels", mock.MatchedBy(func(got *models.Task) bool {
 				return got.DealID != nil && *got.DealID == 30
-			}), (*[]uint)(nil), false, false, uint(2)).Return(nil)
+			}), (*[]uint)(nil), false, false, false, uint(2)).Return(nil)
 			w := serveJSON(newTaskLeadRouter(svc, models.RoleSales, 2), http.MethodPut, "/tasks/5", body)
 			require.Equal(t, http.StatusOK, w.Code, "%s: %s", name, w.Body.String())
 			svc.AssertExpectations(t)
@@ -111,7 +111,7 @@ func TestTaskDealHandlerErrorMapping(t *testing.T) {
 		svc.On("GetByID", uint(5)).Return(task, nil)
 		svc.On("UpdateWithLabels", mock.MatchedBy(func(got *models.Task) bool {
 			return got.DealID == nil
-		}), (*[]uint)(nil), false, true, uint(2)).Return(nil)
+		}), (*[]uint)(nil), false, true, false, uint(2)).Return(nil)
 		w := serveJSON(newTaskLeadRouter(svc, models.RoleSales, 2), http.MethodPut, "/tasks/5", gin.H{"deal_id": 0})
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		svc.AssertExpectations(t)
@@ -122,7 +122,7 @@ func TestTaskDealHandlerErrorMapping(t *testing.T) {
 		svc.On("GetByID", uint(5)).Return(stored(), nil)
 		svc.On("UpdateWithLabels", mock.MatchedBy(func(got *models.Task) bool {
 			return got.DealID != nil && *got.DealID == 9
-		}), (*[]uint)(nil), false, true, uint(2)).Return(nil)
+		}), (*[]uint)(nil), false, true, false, uint(2)).Return(nil)
 		w := serveJSON(newTaskLeadRouter(svc, models.RoleSales, 2), http.MethodPut, "/tasks/5", gin.H{"deal_id": 9})
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		svc.AssertExpectations(t)

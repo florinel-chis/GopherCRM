@@ -94,6 +94,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Tasks handle the customer link like the lead and deal links (#822, #823). Task responses leave out
+  `customer_id` and `customer` for a caller that does not hold `customers.view` (at any scope), on
+  every task route and on `GET /dashboard/upcoming-tasks`; contributed by Peter Wilfahrt (@p-w) in
+  #822. On `POST /tasks` and `PUT /tasks/{id}`, a `customer_id` such a caller sends is answered like
+  a missing customer, with 404 `unknown customer_id N: customer not found` (also the new message for
+  a missing customer, which was `customer not found`), and nothing is stored; a sent id is checked
+  even when it equals the stored one, and a refused customer-only `PUT` keeps the stored lead link.
+  A customer lookup that fails for a reason other than a missing customer now answers 500 instead of
+  404. The web client has no customer field on a task and is unchanged.
 - The documentation sits in audience folders with lowercase hyphenated file names (#798):
   `docs/administration/`, `docs/operations/`, `docs/integrations/`, `docs/development/`,
   `docs/reference/`, `docs/maintainers/` and `docs/assets/`, next to the unchanged

@@ -113,7 +113,7 @@ func (suite *TaskLabelHandlerTestSuite) TestUpdate_OmittedFieldLeavesLabelsAlone
 	suite.mockService.On("GetByID", uint(1)).Return(&models.Task{
 		BaseModel: models.BaseModel{ID: 1}, Title: "Existing", AssignedToID: 1,
 	}, nil)
-	suite.mockService.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"), (*[]uint)(nil), false, false, uint(1)).Return(nil)
+	suite.mockService.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"), (*[]uint)(nil), false, false, false, uint(1)).Return(nil)
 
 	w := suite.do(http.MethodPut, "/tasks/1", gin.H{"title": "Renamed"})
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
@@ -126,7 +126,7 @@ func (suite *TaskLabelHandlerTestSuite) TestUpdate_EmptyArrayClearsLabels() {
 	suite.mockService.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"),
 		mock.MatchedBy(func(ids *[]uint) bool {
 			return ids != nil && len(*ids) == 0
-		}), false, false, uint(1)).Return(nil)
+		}), false, false, false, uint(1)).Return(nil)
 
 	w := suite.do(http.MethodPut, "/tasks/1", gin.H{"label_ids": []uint{}})
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
@@ -139,7 +139,7 @@ func (suite *TaskLabelHandlerTestSuite) TestUpdate_PresentArrayReplacesLabels() 
 	suite.mockService.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"),
 		mock.MatchedBy(func(ids *[]uint) bool {
 			return ids != nil && len(*ids) == 2 && (*ids)[0] == 3 && (*ids)[1] == 5
-		}), false, false, uint(1)).Return(nil)
+		}), false, false, false, uint(1)).Return(nil)
 
 	w := suite.do(http.MethodPut, "/tasks/1", gin.H{"label_ids": []uint{3, 5}})
 	assert.Equal(suite.T(), http.StatusOK, w.Code)
@@ -149,7 +149,7 @@ func (suite *TaskLabelHandlerTestSuite) TestUpdate_UnknownLabelIs400InvalidRefer
 	suite.mockService.On("GetByID", uint(1)).Return(&models.Task{
 		BaseModel: models.BaseModel{ID: 1}, Title: "Existing", AssignedToID: 1,
 	}, nil)
-	suite.mockService.On("UpdateWithLabels", mock.Anything, mock.Anything, false, false, uint(1)).
+	suite.mockService.On("UpdateWithLabels", mock.Anything, mock.Anything, false, false, false, uint(1)).
 		Return(fmt.Errorf("unknown label ids [99]: %w", apperrors.ErrLabelNotFound))
 
 	w := suite.do(http.MethodPut, "/tasks/1", gin.H{"label_ids": []uint{99}})

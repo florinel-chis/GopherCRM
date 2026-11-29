@@ -336,8 +336,17 @@ type TaskService interface {
 	// link when the actor may see the stored deal. A clear of a hidden link
 	// returns no error and keeps it. Reads go through RedactTaskDeal /
 	// RedactTaskDeals as well.
+	//
+	// A customer link follows CanViewCustomer (customers.view at any scope),
+	// checked by checkCustomerLink. A customer_id the write sets, or any
+	// customer_id an update sent (customerIDSent), must name a customer the
+	// actor may view; a missing or hidden one yields
+	// apperrors.ErrCustomerNotFound with one message ("unknown customer_id N"),
+	// and a lookup that fails for any other reason returns that error. Create
+	// and Update have no actor and cannot set a customer link. Reads go through
+	// RedactTaskCustomer / RedactTaskCustomers.
 	CreateWithLabels(task *models.Task, labelIDs []uint, actorID uint) error
-	UpdateWithLabels(task *models.Task, labelIDs *[]uint, leadIDSent, dealIDSent bool, actorID uint) error
+	UpdateWithLabels(task *models.Task, labelIDs *[]uint, leadIDSent, dealIDSent, customerIDSent bool, actorID uint) error
 	// ListByDeal backs GET /deals/{id}/tasks: apperrors.ErrDealNotFound for a
 	// missing or soft-deleted deal, apperrors.ErrForbidden for a deal the viewer
 	// may not see (viewer.Scope is deals.view), and then every live task of the

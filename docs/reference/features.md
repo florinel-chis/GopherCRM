@@ -2246,6 +2246,7 @@ cases in `docs/testing/16-follow-up-automation.md`; runtime design in
 | 6.7 | **Sort Tasks** | Click column headers to sort | -- | `task_handler_test.go`: TestListTasks_SortByCreatedAtDesc, TestListTasks_SortByInvalidColumn | -- | -- | **partial** | No E2E test |
 | 6.8 | **Due Date Management** | Set and validate due dates | `admin-tasks.spec.ts`: covered incidentally by create/edit specs | -- | -- | `internal/integration/task_integration_test.go`: TestTaskWithDueDate | **partial** | No dedicated E2E test title for due-date validation; the previously claimed "manage due dates" / "date validation" specs do not exist |
 | 6.9 | **My Tasks** | Non-admin users see their assigned tasks | -- | `task_handler_test.go`: TestGetMyTasks_NonAdminCanAccess, TestMyTasks_ParsePaginationSuccess | -- | `internal/integration/task_integration_test.go`: TestMyTasks | **partial** | No E2E test |
+| 6.10 | **Task customer link (#822, #823)** | `customer_id` and `customer` are left out of every task response for a caller without `customers.view` (any scope), decided by `service.CanViewCustomer` on every read. On `POST /tasks` and `PUT /tasks/{id}`, `checkCustomerLink` answers a customer such a caller sends like a missing one (404 `unknown customer_id N: customer not found`) and stores nothing; a sent id is checked even when it equals the stored one, and a refused customer-only `PUT` keeps the lead link | `task-customer-link.spec.ts`: a customer-role user lists, opens and edits a linked task without the link; the admin reads it and sets another one | `customer_visibility_test.go`: TestCanViewCustomer, TestRedactTaskCustomer; `task_customer_link_test.go`: TestTaskCustomerLinkWriteRules, TestTaskCustomerLogsOmitCustomerData; `task_customer_visibility_handler_test.go` | `TaskForm.test.tsx`: an edit sends neither `customer_id` nor `lead_id` | `internal/integration/task_customer_integration_test.go`: TestTaskCustomerReadRoutes{SQLite,MySQL}, TestTaskCustomerLinkWrites{SQLite,MySQL} | **covered** | The SPA has no customer field on a task; the link is set through the API |
 
 ---
 
@@ -2949,7 +2950,7 @@ Counting rules are in the note at the top of this document.
 
 ### E2E Tests (Playwright) -- `gocrm-ui/e2e/tests/`
 
-Counted with `npx playwright test --list` (from `gocrm-ui/`) on 2026-11-23.
+Counted with `npx playwright test --list` (from `gocrm-ui/`) on 2026-11-29.
 
 | File | Tests | Component |
 |------|-------|----------|
@@ -2988,7 +2989,8 @@ Counted with `npx playwright test --list` (from `gocrm-ui/`) on 2026-11-23.
 | `settings.spec.ts` | 4 | Settings (account, API keys) |
 | `sign-in-audit.spec.ts` | 2 | Audit |
 | `sso.spec.ts` | 16 | Auth (single sign-on) |
-| **Total** | **208** | 35 files |
+| `task-customer-link.spec.ts` | 2 | Tasks (customer link) |
+| **Total** | **210** | 36 files |
 
 `debug-avatar.spec.ts` no longer exists. The admin account these suites log in as is provisioned by
 `gocrm-ui/e2e/global-setup.ts`, which shells out to `cmd/create-admin` — self-service registration
@@ -3004,12 +3006,15 @@ For current numbers use `go test -list`.
 | `handler/lead_handler_test.go` | 24 | Handler |
 | `handler/ticket_handler_test.go` | 28 | Handler |
 | `handler/task_handler_test.go` | 25 | Handler |
+| `handler/task_customer_visibility_handler_test.go` | 3 (+ subtests) | Handler: the task customer link on responses, `customerIDSent`, the 404 mapping |
 | `handler/customer_handler_test.go` | 19 | Handler |
 | `handler/user_handler_test.go` | 16 | Handler |
 | `handler/apikey_handler_test.go` | 7 | Handler |
 | `handler/auth_handler_test.go` | 5 | Handler |
 | `service/lead_service_test.go` | 20 | Service |
 | `service/task_service_test.go` | 19 | Service |
+| `service/customer_visibility_test.go` | 2 (+ subtests) | `TestCanViewCustomer`, `TestRedactTaskCustomer`: the task customer link policy and its read redaction |
+| `service/task_customer_link_test.go` | 2 (+ subtests, on SQLite) | `TestTaskCustomerLinkWriteRules`, `TestTaskCustomerLogsOmitCustomerData`: `customer_id` on task create and update, and its log lines |
 | `service/customer_service_test.go` | 14 | Service |
 | `service/ticket_service_test.go` | 14 | Service |
 | `service/user_service_test.go` | 14 | Service |
@@ -3104,6 +3109,7 @@ For current numbers use `go test -list`.
 | `test/integration/lead_conversion_transaction_test.go` | 2 | Lead TX |
 | `test/integration/user_registration_transaction_test.go` | 2 | User TX |
 | `internal/integration/task_integration_test.go` | 7 | Tasks |
+| `internal/integration/task_customer_integration_test.go` | 4 (SQLite and MySQL roots, + subtests) | Task customer link on every task read route and on `POST /tasks` / `PUT /tasks/{id}` |
 | `tests/customer_integration_test.go` | 17 | Customers |
 | `tests/lead_integration_test.go` | 13 | Leads |
 | `tests/configuration_integration_test.go` | 13 | Config |

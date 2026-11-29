@@ -69,9 +69,9 @@ type Task struct {
 	LeadID *uint `json:"lead_id,omitempty" example:"12"`
 	// The linked lead, under the same visibility rule as lead_id: omitted whenever lead_id is omitted.
 	Lead *Lead `gorm:"foreignKey:LeadID" json:"lead,omitempty"`
-	// ID of the linked customer. Omitted when the task has no customer link. A task links a lead or a customer, never both.
+	// ID of the linked customer. Omitted when the task has no customer link, and also when the caller does not hold customers.view (at any scope); this is decided on every read. A task links a lead or a customer, never both.
 	CustomerID *uint `json:"customer_id,omitempty" example:"3"`
-	// The linked customer. Only loaded by GET /tasks/{id} and PUT /tasks/{id} (and omitted from the PUT response when that request changed customer_id); omitted everywhere else.
+	// The linked customer, under the same visibility rule as customer_id: omitted whenever customer_id is omitted (customers.view). Only loaded by GET /tasks/{id} and PUT /tasks/{id} (and omitted from the PUT response when that request changed customer_id); omitted everywhere else.
 	Customer *Customer `gorm:"foreignKey:CustomerID" json:"customer,omitempty"`
 	// ID of the linked deal, independent of the lead or customer link. Omitted when the task has no deal link, and also when the caller may not see that deal (admins see every deal, sales users only the deals they own, every other role none); this is decided on every read. An admin still receives it after the deal was deleted; every other role does not.
 	DealID *uint `gorm:"index" json:"deal_id,omitempty" example:"88"`

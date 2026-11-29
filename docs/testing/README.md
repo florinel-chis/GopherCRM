@@ -26,7 +26,7 @@ blocked.
 | [03-leads.md](03-leads.md) | Lead CRUD, search/sort/filter, external-id lookup, CSV export, conversion, bulk status, owner validation and assignment | 77 | 18 | 43 | 16 | 44 | 33 | 0 |
 | [04-customers.md](04-customers.md) | Customer CRUD, export, assignment, tickets-by-customer, external identity mappings | 53 | 20 | 20 | 13 | 26 | 26 | 1 |
 | [05-tickets.md](05-tickets.md) | Ticket CRUD, role matrix, comments, my-tickets, SLA fields, server-side status/priority filters | 77 | 34 | 32 | 11 | 42 | 32 | 3 |
-| [06-tasks.md](06-tasks.md) | Task CRUD, assignment rules, due dates, my-tasks | 49 | 14 | 19 | 16 | 13 | 34 | 2 |
+| [06-tasks.md](06-tasks.md) | Task CRUD, assignment rules, due dates, my-tasks | 50 | 15 | 19 | 16 | 14 | 34 | 2 |
 | [07-users.md](07-users.md) | User admin, roles, activate/deactivate, erasure, profile | 50 | 20 | 23 | 7 | 25 | 25 | 0 |
 | [08-settings.md](08-settings.md) | API keys, configuration settings, role list and editor, webhook endpoints, test ping, secret rotation and delivery log with redelivery, single sign-on settings, SCIM provider tokens | 46 | 13 | 24 | 9 | 24 | 17 | 5 |
 | [09-cross-cutting.md](09-cross-cutting.md) | RBAC matrix, errors, pagination, rate limits, erasure UX | 50 | 13 | 24 | 13 | 14 | 35 | 1 |
@@ -38,7 +38,7 @@ blocked.
 | [16-follow-up-automation.md](16-follow-up-automation.md) | Follow-up automation: rules, events, dispatch, step execution, waits, schedules, dry run, run history, notifications, reconcile, erasure, migration, and the automation and notification screens | 41 | 22 | 17 | 2 | 41 | 0 | 0 |
 | [17-webhooks.md](17-webhooks.md) | Outbound webhooks: admin-only routes, event fan-out per entity, signing and secret rotation, test ping, delivery, retry and pause, redelivery, delivery log | 23 | 11 | 11 | 1 | 22 | 1 | 0 |
 | [18-roles.md](18-roles.md) | Roles and permissions: role create, rename, clone and delete, permission catalogue and scopes, escalation, role assignment, last active admin, role audit | 23 | 11 | 10 | 2 | 20 | 3 | 0 |
-| **Total** | | **861** | **322** | **382** | **157** | **481** | **358** | **22** |
+| **Total** | | **862** | **323** | **382** | **157** | **482** | **358** | **22** |
 
 [10-labels.md](10-labels.md) was added 2026-08-08 with the task-labels feature. Three of its cases
 are marked *automated (partial)*: the cited test asserts the case's core outcome but not every

@@ -110,15 +110,17 @@ func NewTaskService(taskRepo repository.TaskRepository, userRepo repository.User
 var errTaskLockingReadUnavailable = errors.New("task repository has no locking read")
 
 // Create persists a task without touching its label set. It has no acting
-// user, so it cannot link a lead or a deal (see CanViewLead and CanViewDeal).
+// user, so it cannot link a lead, a customer or a deal (see CanViewLead,
+// CanViewCustomer and CanViewDeal).
 func (s *taskService) Create(task *models.Task) error {
 	return s.CreateWithLabels(task, nil, 0)
 }
 
 // CreateWithLabels persists a task and attaches the referenced labels. With no
 // label ids it is exactly Create, down to the repository call it makes. A lead
-// link must be a lead actorID may see, a deal link a deal actorID may see; a
-// deal_id of 0 means no link.
+// link must be a lead actorID may see, a customer link a customer actorID may
+// view (checkCustomerLink), a deal link a deal actorID may see; a deal_id of 0
+// means no link.
 func (s *taskService) CreateWithLabels(task *models.Task, labelIDs []uint, actorID uint) error {
 	logger := utils.LogServiceCall(utils.Logger.WithField("entity", "task"), "TaskService", "Create")
 
@@ -152,12 +154,10 @@ func (s *taskService) CreateWithLabels(task *models.Task, labelIDs []uint, actor
 		}
 	}
 
-	// Validate customer if provided
+	// Validate customer if provided: it must exist and be visible to the actor.
 	if task.CustomerID != nil {
-		_, err := s.customerRepo.GetByID(*task.CustomerID)
-		if err != nil {
-			logger.WithError(utils.LogError(err)).Warn("Customer not found")
-			return fmt.Errorf("customer not found: %w", apperrors.ErrCustomerNotFound)
+		if err := s.acceptCustomerLink(logger, actorID, *task.CustomerID); err != nil {
+			return err
 		}
 	}
 
@@ -300,9 +300,9 @@ func (s *taskService) GetByAssignee(assigneeID uint, offset, limit int) ([]model
 }
 
 // Update persists the task and leaves its label set untouched. It has no
-// acting user, so it cannot link the task to another lead or deal.
+// acting user, so it cannot link the task to another lead, customer or deal.
 func (s *taskService) Update(task *models.Task) error {
-	return s.UpdateWithLabels(task, nil, false, false, 0)
+	return s.UpdateWithLabels(task, nil, false, false, false, 0)
 }
 
 // UpdateWithLabels persists the task and, when labelIDs is non-nil, REPLACES
@@ -312,7 +312,10 @@ func (s *taskService) Update(task *models.Task) error {
 // actorID may see; a stored link the request did not mention is kept as it is.
 // The deal link follows settleDealLink: dealIDSent tells a request that named
 // deal_id (nil or 0 on the task then means a clear) from one that did not.
-func (s *taskService) UpdateWithLabels(task *models.Task, labelIDs *[]uint, leadIDSent, dealIDSent bool, actorID uint) error {
+// A customer link that differs from the stored one, or any customer link the
+// request sent (customerIDSent), must be a customer actorID may view
+// (checkCustomerLink); a stored link the request did not mention is kept.
+func (s *taskService) UpdateWithLabels(task *models.Task, labelIDs *[]uint, leadIDSent, dealIDSent, customerIDSent bool, actorID uint) error {
 	logger := utils.LogServiceCall(utils.Logger.WithField("task_id", task.ID), "TaskService", "Update")
 
 	// Get existing task to validate the update
@@ -355,13 +358,15 @@ func (s *taskService) UpdateWithLabels(task *models.Task, labelIDs *[]uint, lead
 		}
 	}
 
-	// Validate customer if being changed
+	// Validate customer if being changed or sent: it must exist and be visible
+	// to the actor. Like lead_id, a customer_id that was sent is checked even
+	// when it equals the stored one, so the answer is the same for the stored
+	// id and every other customer the actor may not view. An absent
+	// customer_id keeps the stored link unchecked.
 	customerChanged := linkChanged(task.CustomerID, existingTask.CustomerID)
-	if customerChanged && task.CustomerID != nil {
-		_, err := s.customerRepo.GetByID(*task.CustomerID)
-		if err != nil {
-			logger.WithError(utils.LogError(err)).Warn("Customer not found")
-			return fmt.Errorf("customer not found: %w", apperrors.ErrCustomerNotFound)
+	if task.CustomerID != nil && (customerChanged || customerIDSent) {
+		if err := s.acceptCustomerLink(logger, actorID, *task.CustomerID); err != nil {
+			return err
 		}
 	}
 
@@ -577,6 +582,23 @@ func (s *taskService) acceptDealLink(logger *logrus.Entry, actorID, dealID uint)
 	}
 	logger.Info("Deal link accepted")
 	return deal, nil
+}
+
+// acceptCustomerLink runs checkCustomerLink and logs the outcome. Log lines
+// carry ids only: the error text is "unknown customer_id N", never the
+// customer's name, email or company.
+func (s *taskService) acceptCustomerLink(logger *logrus.Entry, actorID, customerID uint) error {
+	logger = logger.WithField("customer_id", customerID)
+	if err := checkCustomerLink(s.customerRepo, s.userRepo, actorID, customerID); err != nil {
+		if errors.Is(err, apperrors.ErrCustomerNotFound) {
+			logger.WithError(utils.LogError(err)).Warn("Customer link rejected")
+		} else {
+			logger.WithError(utils.LogError(err)).Error("Failed to check customer link")
+		}
+		return err
+	}
+	logger.Info("Customer link accepted")
+	return nil
 }
 
 // resolveLabels turns a list of label ids into the labels themselves,

@@ -178,7 +178,7 @@ func runTaskWebhookFanOut(t *testing.T, db *gorm.DB) {
 			require.NotNil(t, same.DueDate)
 			require.NotNil(t, same.LeadID)
 			require.NotNil(t, same.DealID)
-			require.NoError(t, env.tasks.UpdateWithLabels(same, tc.labels, false, false, admin))
+			require.NoError(t, env.tasks.UpdateWithLabels(same, tc.labels, false, false, false, admin))
 			assert.Zero(t, env.allDeliveries(), "the stored values are no update")
 		})
 	}
@@ -187,7 +187,7 @@ func runTaskWebhookFanOut(t *testing.T, db *gorm.DB) {
 		env.clearDeliveries()
 		changed := taskAsServiceReads(t, env, linked.ID)
 		changed.Title = "Linked task, renamed"
-		require.NoError(t, env.tasks.UpdateWithLabels(changed, nil, false, false, admin))
+		require.NoError(t, env.tasks.UpdateWithLabels(changed, nil, false, false, false, admin))
 		assert.Equal(t, "Linked task, renamed", storedWebhookTask(t, db, linked.ID).Title)
 		assertFanOut(t, env, "task.updated", linked.ID, a.ID, c.ID)
 		assert.Equal(t, int64(2), env.allDeliveries())
@@ -198,7 +198,7 @@ func runTaskWebhookFanOut(t *testing.T, db *gorm.DB) {
 	t.Run("a changed label set alone writes task.updated", func(t *testing.T) {
 		env.clearDeliveries()
 		same := taskAsServiceReads(t, env, linked.ID)
-		require.NoError(t, env.tasks.UpdateWithLabels(same, uintsPtr(labelA.ID), false, false, admin))
+		require.NoError(t, env.tasks.UpdateWithLabels(same, uintsPtr(labelA.ID), false, false, false, admin))
 		assert.Equal(t, []uint{labelA.ID}, storedTaskLabelIDs(t, db, linked.ID))
 		assertFanOut(t, env, "task.updated", linked.ID, a.ID, c.ID)
 		assert.Equal(t, int64(2), env.allDeliveries())
@@ -207,7 +207,7 @@ func runTaskWebhookFanOut(t *testing.T, db *gorm.DB) {
 	t.Run("an empty list against a non-empty set writes task.updated", func(t *testing.T) {
 		env.clearDeliveries()
 		same := taskAsServiceReads(t, env, linked.ID)
-		require.NoError(t, env.tasks.UpdateWithLabels(same, uintsPtr(), false, false, admin))
+		require.NoError(t, env.tasks.UpdateWithLabels(same, uintsPtr(), false, false, false, admin))
 		assert.Empty(t, storedTaskLabelIDs(t, db, linked.ID))
 		assertFanOut(t, env, "task.updated", linked.ID, a.ID, c.ID)
 		assert.Equal(t, int64(2), env.allDeliveries())
@@ -316,7 +316,7 @@ func runTaskWebhookFanOut(t *testing.T, db *gorm.DB) {
 		require.NoError(t, plain.tasks.CreateWithLabels(fresh, []uint{labelA.ID}, plain.owner.ID))
 		changed := taskAsServiceReads(t, plain, fresh.ID)
 		changed.Title = "Unwired, renamed"
-		require.NoError(t, plain.tasks.UpdateWithLabels(changed, uintsPtr(), false, false, plain.owner.ID))
+		require.NoError(t, plain.tasks.UpdateWithLabels(changed, uintsPtr(), false, false, false, plain.owner.ID))
 		_, err := plain.bulk.BulkSetTaskStatus(ctx, plain.owner.ID, models.PermissionScopeAll, []uint{fresh.ID}, models.TaskStatusInProgress)
 		require.NoError(t, err)
 		require.NoError(t, plain.tasks.Delete(fresh.ID))
@@ -359,7 +359,7 @@ func runTaskWebhookAtomicity(t *testing.T, db *gorm.DB) {
 		changed := taskAsServiceReads(t, env, task.ID)
 		changed.Title = "Lost title"
 		changed.Status = models.TaskStatusInProgress
-		require.ErrorIs(t, env.tasks.UpdateWithLabels(changed, uintsPtr(labelB.ID), false, false, admin), injectedFailure)
+		require.ErrorIs(t, env.tasks.UpdateWithLabels(changed, uintsPtr(labelB.ID), false, false, false, admin), injectedFailure)
 		after := storedWebhookTask(t, db, task.ID)
 		assert.Equal(t, before.WebhookState(), after.WebhookState(), "the task rolled back")
 		assert.Equal(t, []uint{labelA.ID}, storedTaskLabelIDs(t, db, task.ID), "the label set rolled back")
