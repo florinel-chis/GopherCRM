@@ -145,7 +145,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 			task := f.loaded(stored.ID)
 			task.Title = "Must not persist"
 			task.DealID = uintRef(tc.dealID)
-			err := f.service.UpdateWithLabels(task, nil, false, true, tc.actor.ID)
+			err := f.service.UpdateWithLabels(task, nil, false, true, false, tc.actor.ID)
 			require.ErrorIs(t, err, apperrors.ErrDealNotFound, tc.name)
 			assert.Equal(t, fmt.Sprintf("unknown deal_id %d: deal not found", tc.dealID), err.Error(), tc.name)
 			reread := f.loaded(stored.ID)
@@ -167,7 +167,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 		stored := f.linkedTask(f.admin, nil)
 		task := f.loaded(stored.ID)
 		task.DealID = uintRef(open.ID)
-		err = broken.UpdateWithLabels(task, nil, false, true, f.admin.ID)
+		err = broken.UpdateWithLabels(task, nil, false, true, false, f.admin.ID)
 		require.ErrorIs(t, err, outage)
 		assert.NotErrorIs(t, err, apperrors.ErrDealNotFound)
 		f.assertCommitted(stored.ID, nil, "nothing written")
@@ -181,7 +181,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 		for _, sent := range []uint{hidden.ID, 999999} {
 			task := f.loaded(stored.ID)
 			task.DealID = uintRef(sent)
-			err := f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID)
+			err := f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID)
 			require.ErrorIs(t, err, apperrors.ErrDealNotFound)
 			answers = append(answers, fmt.Sprintf("unknown deal_id %d: deal not found", sent))
 			assert.Equal(t, answers[len(answers)-1], err.Error(), "the stored id answers like any other hidden id")
@@ -191,7 +191,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 		mine := f.linkedTask(f.sales, &open.ID)
 		task := f.loaded(mine.ID)
 		task.DealID = uintRef(open.ID)
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID), "the owner may send its own link back")
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID), "the owner may send its own link back")
 	})
 
 	t.Run("an absent deal_id keeps the stored link unchecked", func(t *testing.T) {
@@ -200,13 +200,13 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 
 		task := f.loaded(stored.ID)
 		task.Title = "Renamed by the assignee"
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, false, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, false, false, f.sales.ID))
 		f.assertCommitted(stored.ID, &hidden.ID, "an edit that never named deal_id keeps the link")
 		assert.Equal(t, "Renamed by the assignee", f.loaded(stored.ID).Title)
 
 		// A struct built without the link, not read back first, keeps it too.
 		bare := &models.Task{BaseModel: models.BaseModel{ID: stored.ID}, Title: "Bare", Status: models.TaskStatusPending, Priority: models.TaskPriorityMedium, AssignedToID: f.sales.ID}
-		require.NoError(t, f.service.UpdateWithLabels(bare, nil, false, false, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(bare, nil, false, false, false, f.sales.ID))
 		f.assertCommitted(stored.ID, &hidden.ID, "absence is not a clear")
 	})
 
@@ -236,7 +236,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 
 		task := f.loaded(withLead.ID)
 		task.CustomerID = &customer.ID
-		assert.ErrorIs(t, f.service.UpdateWithLabels(task, nil, false, false, f.sales.ID), apperrors.ErrTaskLeadCustomerConflict)
+		assert.ErrorIs(t, f.service.UpdateWithLabels(task, nil, false, false, false, f.sales.ID), apperrors.ErrTaskLeadCustomerConflict)
 	})
 
 	t.Run("a changed link is committed although the previous deal was preloaded", func(t *testing.T) {
@@ -246,7 +246,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 		task := f.loaded(stored.ID)
 		require.NotNil(t, task.Deal, "the previous deal is preloaded")
 		task.DealID = uintRef(next.ID)
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID))
 		f.assertCommitted(stored.ID, &next.ID, "GORM must not write the preloaded id back")
 		require.NotNil(t, task.Deal, "the new deal is attached for the response")
 		assert.Equal(t, next.ID, task.Deal.ID)
@@ -255,7 +255,7 @@ func TestTaskDealLinkWriteRules(t *testing.T) {
 		empty := []uint{}
 		task = f.loaded(stored.ID)
 		task.DealID = uintRef(open.ID)
-		require.NoError(t, f.service.UpdateWithLabels(task, &empty, false, true, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, &empty, false, true, false, f.sales.ID))
 		f.assertCommitted(stored.ID, &open.ID, "through UpdateWithLabels of the repository")
 	})
 }
@@ -272,7 +272,7 @@ func TestTaskDealLinkClear(t *testing.T) {
 		t.Helper()
 		task := f.loaded(taskID)
 		task.DealID = nil
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, actor.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, actor.ID))
 		return task
 	}
 
@@ -289,7 +289,7 @@ func TestTaskDealLinkClear(t *testing.T) {
 		stored := f.linkedTask(f.sales, &mine.ID)
 		task := f.loaded(stored.ID)
 		task.DealID = uintRef(0)
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID))
 		f.assertCommitted(stored.ID, nil, "0 means no link")
 	})
 
@@ -328,7 +328,7 @@ func TestTaskDealLinkClear(t *testing.T) {
 		task := f.loaded(stored.ID)
 		task.Title = "Renamed"
 		task.DealID = nil
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID))
 		assert.Equal(t, "Renamed", f.loaded(stored.ID).Title)
 		f.assertCommitted(stored.ID, &hidden.ID, "the hidden link stays")
 	})
@@ -337,7 +337,7 @@ func TestTaskDealLinkClear(t *testing.T) {
 		stored := f.linkedTask(f.sales, &hidden.ID)
 		task := f.loaded(stored.ID)
 		task.DealID = uintRef(mine.ID)
-		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID))
+		require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID))
 		f.assertCommitted(stored.ID, &mine.ID, "the new id is committed")
 	})
 
@@ -394,12 +394,12 @@ func TestTaskDealLogsOmitDealTitle(t *testing.T) {
 	onHidden := f.linkedTask(f.sales, &hidden.ID)
 	task := f.loaded(onHidden.ID)
 	task.DealID = nil
-	require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID))
+	require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID))
 	assert.True(t, findEntry("Deal link kept: hidden from the actor", hidden.ID))
 
 	task = f.loaded(created.ID)
 	task.DealID = nil
-	require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, f.sales.ID))
+	require.NoError(t, f.service.UpdateWithLabels(task, nil, false, true, false, f.sales.ID))
 	assert.True(t, findEntry("Deal link cleared", deal.ID))
 
 	broken := NewTaskService(f.tasks, f.users, f.leads, f.customers, repository.NewLabelRepository(f.db), outageDealRepo{err: errors.New("connection refused")})

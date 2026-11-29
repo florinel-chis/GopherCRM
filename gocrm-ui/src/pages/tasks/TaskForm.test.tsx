@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@/test/test-utils';
 import userEvent from '@testing-library/user-event';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Component as TaskForm } from './TaskForm';
 import { labelsApi, tasksApi, usersApi } from '@/api/endpoints';
 import { createMockLabel, createMockTask, createMockUser } from '@/test/factories';
-import type { User } from '@/types';
+import type { Task, User } from '@/types';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { permissionsOf } from '@/test/permissions';
 
@@ -14,7 +14,7 @@ vi.mock('react-router-dom', async () => {
   return {
     ...actual,
     useNavigate: vi.fn(),
-    useParams: () => ({}),
+    useParams: vi.fn(() => ({})),
   };
 });
 
@@ -85,7 +85,7 @@ describe('TaskForm inline label creation', () => {
     async (role) => {
       mockUseAuth.mockReturnValue(authState(createMockUser({ id: 1, role })));
       vi.mocked(labelsApi.createLabel).mockResolvedValue(
-        createMockLabel({ id: 9, name: 'Renewals', color: '#2CA02C' })
+        createMockLabel({ id: 9, name: 'Renewals', color: '#2CA02C' }),
       );
 
       render(<TaskForm />);
@@ -101,10 +101,10 @@ describe('TaskForm inline label creation', () => {
 
       await waitFor(() => {
         expect(labelsApi.createLabel).toHaveBeenCalledWith(
-          expect.objectContaining({ name: 'Renewals' })
+          expect.objectContaining({ name: 'Renewals' }),
         );
       });
-    }
+    },
   );
 
   // POST /labels is admin/sales/support only, so offering a customer an option
@@ -141,7 +141,7 @@ describe('TaskForm inline label creation', () => {
         data: { code: 'CONFLICT', message: 'A label with this name already exists' },
         headers: {},
         config: { headers: new AxiosHeaders() },
-      })
+      }),
     );
 
     render(<TaskForm />);
@@ -171,5 +171,53 @@ describe('TaskForm inline label creation', () => {
     await typeIntoLabels('Onboard');
 
     expect(await screen.findByText('Onboarding')).toBeInTheDocument();
+  });
+});
+
+// The form has no customer or lead field: an edit sends neither customer_id nor
+// lead_id, so saving leaves the stored links as they are, whether or not the
+// API returned the customer link to this caller.
+describe('TaskForm edit keeps the stored links', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useNavigate).mockReturnValue(vi.fn());
+    vi.mocked(useParams).mockReturnValue({ id: '5' });
+    mockUseAuth.mockReturnValue(authState(createMockUser({ id: 1, role: 'customer' })));
+    vi.mocked(usersApi.getUsers).mockResolvedValue({
+      data: [],
+      total: 0,
+      page: 1,
+      limit: 100,
+      total_pages: 0,
+    });
+    vi.mocked(labelsApi.getLabels).mockResolvedValue([]);
+  });
+
+  const withCustomer = {
+    ...createMockTask({ id: 5, title: 'Send the offer', labels: [] }),
+    customer_id: 3,
+    customer: { id: 3, email: 'linked-customer@example.com' },
+  } as unknown as Task;
+  const withoutCustomer = createMockTask({ id: 5, title: 'Send the offer', labels: [] });
+
+  it.each([
+    ['returned with customer_id and customer', withCustomer],
+    ['returned without them', withoutCustomer],
+  ])('sends no customer_id and no lead_id for a task %s', async (_name, task) => {
+    vi.mocked(tasksApi.getTask).mockResolvedValue(task);
+    vi.mocked(tasksApi.updateTask).mockResolvedValue(task);
+
+    render(<TaskForm />);
+
+    await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue('Send the offer'), {
+      timeout: 3000,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Task' }));
+
+    await waitFor(() => expect(tasksApi.updateTask).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    const [id, data] = vi.mocked(tasksApi.updateTask).mock.calls[0];
+    expect(id).toBe(5);
+    expect(data).not.toHaveProperty('customer_id');
+    expect(data).not.toHaveProperty('lead_id');
   });
 });

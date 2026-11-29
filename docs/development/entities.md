@@ -31,6 +31,23 @@ preloaded deal only. Regression roots: `TestTaskDealLinkWriteRules`, `TestTaskDe
 `TestTaskJSONDealSummary`, `TestTaskDealLinkSQLiteUpgradeFromV120` (`internal/models`);
 `TestTaskDealLinkMigration`, `TestTaskDealLinkMigrationFiles` (`cmd/migrate`).
 
+**A task's customer link (#822, #823).** `tasks.customer_id` follows `service.CanViewCustomer`
+(`internal/service/customer_visibility.go`): a caller holding `customers.view` at any scope sees the
+link, every other caller does not (on the system matrix that is admin, sales and support against the
+customer role; a custom role decides by its grants). Every handler answering with a task goes through
+`redactTaskLinks`, which calls `RedactTaskCustomer(s)` and drops both `customer_id` and `customer`.
+`checkCustomerLink` is the write side on `POST /tasks` and `PUT /tasks/{id}`: a missing and a hidden
+customer both give `ErrCustomerNotFound` with one message (`unknown customer_id N: customer not
+found`), and only a not-found lookup is mapped, so an outage answers 500. `TaskService.UpdateWithLabels`
+takes `customerIDSent`: absent keeps the stored link unchecked, a sent id is checked even when it
+equals the stored one. A customer-only `PUT` that is refused changes nothing, so the stored lead link
+stays; with `customers.view` it still replaces the lead link. `Create` and `Update` have no actor and
+cannot set the link. Regression roots: `TestCanViewCustomer`, `TestRedactTaskCustomer`,
+`TestTaskCustomerLinkWriteRules`, `TestTaskCustomerLogsOmitCustomerData` (`internal/service`);
+`TestTaskCustomerReadRoutes{SQLite,MySQL}`, `TestTaskCustomerLinkWrites{SQLite,MySQL}`
+(`internal/integration`); `internal/handler/task_customer_visibility_handler_test.go`;
+`gocrm-ui/e2e/tests/task-customer-link.spec.ts`.
+
 **The ticket update transaction (#242, #408).** `ticketService.Update` takes the transactional
 path `updateWithEvents` (locking read, checks against the locked row, save, events) when automation
 events **or** webhooks are wired; with webhooks only it records no automation event

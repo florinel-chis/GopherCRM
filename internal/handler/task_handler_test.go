@@ -124,8 +124,8 @@ func (m *MockTaskService) CreateWithLabels(task *models.Task, labelIDs []uint, a
 	return args.Error(0)
 }
 
-func (m *MockTaskService) UpdateWithLabels(task *models.Task, labelIDs *[]uint, leadIDSent, dealIDSent bool, actorID uint) error {
-	args := m.Called(task, labelIDs, leadIDSent, dealIDSent, actorID)
+func (m *MockTaskService) UpdateWithLabels(task *models.Task, labelIDs *[]uint, leadIDSent, dealIDSent, customerIDSent bool, actorID uint) error {
+	args := m.Called(task, labelIDs, leadIDSent, dealIDSent, customerIDSent, actorID)
 	return args.Error(0)
 }
 
@@ -434,7 +434,7 @@ func (suite *TaskHandlerTestSuite) TestUpdateTask_Success() {
 	existingTask.ID = taskID
 
 	suite.mockService.On("GetByID", taskID).Return(existingTask, nil)
-	suite.mockService.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"), (*[]uint)(nil), false, false, uint(1)).Return(nil)
+	suite.mockService.On("UpdateWithLabels", mock.AnythingOfType("*models.Task"), (*[]uint)(nil), false, false, false, uint(1)).Return(nil)
 
 	updateData := map[string]interface{}{
 		"title":  "Updated Task",
@@ -506,7 +506,7 @@ func (suite *TaskHandlerTestSuite) TestUpdateTask_NonAdminSameAssignee_Success()
 	suite.mockService.On("GetByID", taskID).Return(existingTask, nil)
 	suite.mockService.On("UpdateWithLabels", mock.MatchedBy(func(t *models.Task) bool {
 		return t.ID == taskID && t.Title == "Updated Task" && t.AssignedToID == uint(1)
-	}), (*[]uint)(nil), false, false, uint(1)).Return(nil)
+	}), (*[]uint)(nil), false, false, false, uint(1)).Return(nil)
 
 	updateData := map[string]interface{}{
 		"title":          "Updated Task",
@@ -574,7 +574,7 @@ func (suite *TaskHandlerTestSuite) TestUpdateTask_AdminReassign_Success() {
 	suite.mockService.On("GetByID", taskID).Return(existingTask, nil)
 	suite.mockService.On("UpdateWithLabels", mock.MatchedBy(func(t *models.Task) bool {
 		return t.ID == taskID && t.AssignedToID == uint(2)
-	}), (*[]uint)(nil), false, false, uint(1)).Return(nil)
+	}), (*[]uint)(nil), false, false, false, uint(1)).Return(nil)
 
 	updateData := map[string]interface{}{
 		"assigned_to_id": 2, // Admin reassigns to a different user

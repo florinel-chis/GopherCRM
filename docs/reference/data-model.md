@@ -1034,6 +1034,11 @@ an admin then receives `deal_id` with no `deal`. Erasing the lead or customer of
 the link and the deal in place. Migration: `20261101120000_add_task_deal_link`; rows that existed
 before it stay NULL.
 
+`customer_id` follows `customers.view`, held at any scope (admin, sales and support on the system
+matrix, not the customer role), when it is written and on every read: a caller without it receives
+neither `customer_id` nor the `customer` record, and a `customer_id` it sends on `POST /tasks` or
+`PUT /tasks/{id}` is answered like a missing customer (404) and nothing is stored.
+
 ### Task Status Values
 - `pending` - Not started
 - `in_progress` - Being worked on

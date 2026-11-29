@@ -639,7 +639,7 @@ regression anchors, not endorsements.
 - **Type:** regression
 - **Preconditions:** Admin, sales A (owns a lead), sales B and support. For each role, assign one task with no link, one with A's lead, and one with an existing customer. Create another customer as the replacement.
 - **Steps:** As each assignee, PUT only `customer_id` naming the replacement. Repeat on a hidden-lead task with a nonexistent customer. As A, separately send both A's `lead_id` and a valid `customer_id`.
-- **Expected:** A valid customer-only request returns **200** for every starting association, clears any lead link, persists the replacement customer, and emits no old lead/customer data. The result does not disclose whether a hidden lead used to be linked. An invalid customer returns **404** without changing either the stored lead or any other task field. Explicitly sending both a visible lead and a customer remains **400** without a write.
+- **Expected:** For callers holding `customers.view` (admin, sales and support all do), a valid customer-only request returns **200** for every starting association, clears any lead link, persists the replacement customer, and emits no old lead/customer data. The result does not disclose whether a hidden lead used to be linked. An invalid customer returns **404** without changing either the stored lead or any other task field. Explicitly sending both a visible lead and a customer remains **400** without a write.
 - **Automation:** automated (backend) — `internal/integration/lead_visibility_integration_test.go`
   `TestLeadVisibilityIntegrationTestSuite/TestTaskUpdate_CustomerReplacementDoesNotRevealALead`,
   `TestTaskUpdate_InvalidCustomerPreservesHiddenLead` and
@@ -664,3 +664,22 @@ regression anchors, not endorsements.
   `TestTaskDealLogsOmitDealTitle`); `internal/handler/task_deal_handler_test.go`. No browser case;
   the web client's picker, task detail block and deal tasks section are pinned in Vitest
   (`src/pages/tasks/TaskForm.deal.test.tsx`, `src/pages/tasks/TaskDetail.test.tsx`).
+
+### TC-TASK-050 — A customer link is checked on write and left out on every read for a caller without customers.view
+- **Priority:** P0
+- **Type:** regression
+- **Preconditions:** Admin, sales, support, a customer-role user and a user on a custom role holding `tasks.view` (all), `tasks.create`, `tasks.update` (all), `deals.view` (all) and `dashboard.view`, but not `customers.view`. Customers A and B. Each user has a task assigned to it, linked by the test to customer A and to a deal of the sales user, due within a week. A further task carries a lead link, a link to customer A and a title.
+- **Steps:**
+  1. As each user, read its task through `GET /tasks/{id}`, `GET /tasks`, `/tasks/my`, `/tasks/upcoming`, `GET /deals/{id}/tasks` and `/dashboard/upcoming-tasks` where its role reaches them, and `PUT` only its description.
+  2. As the custom-role user, `POST /tasks` assigned to itself with `customer_id` A, then with an id that matches no customer.
+  3. As the custom-role user, `PUT` only `customer_id` on the task with the lead link: B, a missing id, then A (the stored link).
+  4. As sales, `POST /tasks` with `customer_id` A, then `PUT` that task with `customer_id` B.
+  5. In the browser, sign in as the customer-role user, open the task list, the task and its edit form, and save a new description; then sign in as the admin, open the task, set customer B through the API and save a new description in the browser.
+- **Expected:** Step 1: admin, sales and support receive `customer_id` (and on `GET /tasks/{id}` the `customer` record); the customer-role and custom-role users receive neither key and none of the customer's data; every edit keeps the stored `customer_id`. Steps 2 and 3: **404** `NOT_FOUND` with `unknown customer_id N: customer not found` for an existing, a missing and the stored id alike; no task is added, and the stored `lead_id`, `customer_id` and title are unchanged. Step 4: **201** and **200**, with the link stored each time. Step 5: the customer-role user's responses carry neither `customer_id` nor `customer`, the page shows none of the customer's data, the save sends no `customer_id`, answers **200** and keeps customer A; the admin's response carries customer A, the API write stores B, and the admin's save keeps B.
+- **Automation:** automated — `internal/integration/task_customer_integration_test.go`
+  (`TestTaskCustomerReadRoutes{SQLite,MySQL}`, `TestTaskCustomerLinkWrites{SQLite,MySQL}`);
+  `internal/service/task_customer_link_test.go` (`TestTaskCustomerLinkWriteRules`,
+  `TestTaskCustomerLogsOmitCustomerData`); `internal/service/customer_visibility_test.go`;
+  `internal/handler/task_customer_visibility_handler_test.go`; the browser case
+  `gocrm-ui/e2e/tests/task-customer-link.spec.ts`; the web client's edit payload in
+  `src/pages/tasks/TaskForm.test.tsx`.

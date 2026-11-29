@@ -101,6 +101,13 @@ functionality and its test coverage are tracked in [features.md](features.md).
   service in `docker-compose.yml` and `docker-compose.sqlite.yml` now forwards it through
   `build.args` (`${VITE_APP_NAME:-}`) from the shell or the repo-root `.env`; unset, the image
   keeps the empty default (`GoCRM`).
+- **Task links: a lead-only update on a customer-linked task** — a `PUT /tasks/{id}` that sends
+  only `lead_id`, naming a lead the caller may see, on a task with a stored customer link answers 400 `task cannot be linked to both
+  lead and customer` for every caller, a caller without `customers.view` included, while the same
+  request on a task without a customer link succeeds. The customer-link rule of #823 covers the
+  `customer_id` a write sends and every read, not this conflict answer. Open: decide how a lead-only
+  request treats a customer link the caller may not view, as the customer-only request already does
+  for a lead link (`TaskHandler.Update` (`internal/handler/task_handler.go`)).
 
 ## Companies — follow-ups
 

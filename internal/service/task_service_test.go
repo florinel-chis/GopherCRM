@@ -185,11 +185,32 @@ func (suite *TaskServiceTestSuite) TestCreate_WithCustomer_Success() {
 	}
 
 	suite.mockUserRepo.On("GetByID", uint(1)).Return(assignee, nil)
+	// The actor (sales) holds customers.view, so the customer link is accepted.
+	suite.mockUserRepo.On("GetByID", uint(7)).Return(&models.User{BaseModel: models.BaseModel{ID: 7}, Role: models.RoleSales, IsActive: true}, nil)
 	suite.mockCustomerRepo.On("GetByID", uint(1)).Return(customer, nil)
 	suite.mockTaskRepo.On("Create", mock.AnythingOfType("*models.Task")).Return(nil)
 
-	err := suite.service.Create(task)
+	err := suite.service.CreateWithLabels(task, nil, 7)
 	assert.NoError(suite.T(), err)
+}
+
+// Create has no acting user, so it cannot set a customer link: an existing
+// customer is answered exactly like a missing one and nothing is written.
+func (suite *TaskServiceTestSuite) TestCreate_WithCustomer_NoActorRefused() {
+	customerID := uint(1)
+	task := &models.Task{
+		Title:        "Test Task",
+		AssignedToID: 1,
+		CustomerID:   &customerID,
+	}
+
+	suite.mockUserRepo.On("GetByID", uint(1)).Return(&models.User{BaseModel: models.BaseModel{ID: 1}, IsActive: true}, nil)
+	suite.mockCustomerRepo.On("GetByID", uint(1)).Return(&models.Customer{BaseModel: models.BaseModel{ID: 1}}, nil)
+
+	err := suite.service.Create(task)
+	require.ErrorIs(suite.T(), err, apperrors.ErrCustomerNotFound)
+	assert.EqualError(suite.T(), err, "unknown customer_id 1: customer not found")
+	suite.mockTaskRepo.AssertNotCalled(suite.T(), "Create", mock.Anything)
 }
 
 func (suite *TaskServiceTestSuite) TestCreate_CustomerNotFound() {
@@ -318,7 +339,7 @@ func (suite *TaskServiceTestSuite) TestUpdate_ChangingToAHiddenLeadIsRejected() 
 	leadID := uint(30)
 	task := &models.Task{BaseModel: models.BaseModel{ID: 5}, AssignedToID: 1, LeadID: &leadID}
 
-	err := suite.service.UpdateWithLabels(task, nil, true, false, 10)
+	err := suite.service.UpdateWithLabels(task, nil, true, false, false, 10)
 	assert.True(suite.T(), errors.Is(err, apperrors.ErrLeadNotFound), "got %v", err)
 	suite.mockTaskRepo.AssertNotCalled(suite.T(), "Update", mock.Anything)
 	suite.mockTaskRepo.AssertNotCalled(suite.T(), "UpdateWithLabels", mock.Anything, mock.Anything)
@@ -334,7 +355,7 @@ func (suite *TaskServiceTestSuite) TestUpdate_UnchangedLinkIsNotRechecked() {
 		Lead: &models.Lead{BaseModel: models.BaseModel{ID: 30}, OwnerID: 20}}
 	suite.mockTaskRepo.On("Update", task).Return(nil)
 
-	require.NoError(suite.T(), suite.service.UpdateWithLabels(task, nil, false, false, 10))
+	require.NoError(suite.T(), suite.service.UpdateWithLabels(task, nil, false, false, false, 10))
 	suite.mockLeadRepo.AssertNotCalled(suite.T(), "GetByID", mock.Anything)
 	suite.mockUserRepo.AssertNotCalled(suite.T(), "GetByID", mock.Anything)
 }
@@ -354,7 +375,7 @@ func (suite *TaskServiceTestSuite) TestUpdate_SendingTheStoredHiddenLeadIsReject
 		for _, sent := range []uint{30, 31} {
 			leadID := sent
 			task := &models.Task{BaseModel: models.BaseModel{ID: 5}, Title: "Probe", AssignedToID: 1, LeadID: &leadID}
-			answers = append(answers, suite.service.UpdateWithLabels(task, nil, true, false, 10))
+			answers = append(answers, suite.service.UpdateWithLabels(task, nil, true, false, false, 10))
 		}
 		for i, err := range answers {
 			assert.Truef(suite.T(), errors.Is(err, apperrors.ErrLeadNotFound), "%s, probe %d: got %v", role, i, err)
@@ -373,7 +394,7 @@ func (suite *TaskServiceTestSuite) TestUpdate_SendingTheStoredVisibleLeadIsAccep
 	task := &models.Task{BaseModel: models.BaseModel{ID: 5}, Title: "Renamed", AssignedToID: 1, LeadID: &sent}
 	suite.mockTaskRepo.On("Update", task).Return(nil)
 
-	require.NoError(suite.T(), suite.service.UpdateWithLabels(task, nil, true, false, 10))
+	require.NoError(suite.T(), suite.service.UpdateWithLabels(task, nil, true, false, false, 10))
 }
 
 // Moving the link drops the lead preloaded for the old one before the save,
@@ -388,7 +409,7 @@ func (suite *TaskServiceTestSuite) TestUpdate_ChangingToAVisibleLeadSwapsThePrel
 		return t.Lead == nil && t.LeadID != nil && *t.LeadID == 30
 	})).Return(nil)
 
-	require.NoError(suite.T(), suite.service.UpdateWithLabels(task, nil, true, false, 10))
+	require.NoError(suite.T(), suite.service.UpdateWithLabels(task, nil, true, false, false, 10))
 	assert.Same(suite.T(), lead, task.Lead)
 }
 
