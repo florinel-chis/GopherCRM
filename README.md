@@ -10,6 +10,8 @@ Go backend, React UI, SQLite or MySQL.
 **Who it's for:** small sales and support teams that want leads, deals and tickets in one place, on
 a server they control, without per-seat licence fees.
 
+> **Looking for the GoCake-based v2.0 alpha?** This repository (`v1.4.x`) remains the stable, production-ready release of GopherCRM. An early next-generation headless API + React monorepo preview built on [GoCake](https://github.com/gocake-dev/gocake) is available separately at [`gocake-dev/gophercrm`](https://github.com/gocake-dev/gophercrm) (`v2.0.0-alpha.1`), alongside an [empirical architecture comparison](https://gocake-dev.github.io/gocake/case-study-gophercrm-history/).
+
 ![GopherCRM dashboard](docs/assets/gophercrm-dashboard.png)
 
 ## Features
